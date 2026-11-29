@@ -1,6 +1,17 @@
 Xtra5s changelog (newest first)
 
 ========================================
+Xtra5s 1.73.4 (2026-11-29)
+Based on official Xtra 0ab697d (Xtra 2.60.10)
+
+Fixed
+- The markers on the seek bar (muted parts, chapters) slid sideways when skipping back or
+  forward: the bar sits between the time labels, whose width changed with the digits, so the
+  bar itself got longer or shorter. The time labels now have a fixed width for each video (room
+  for its longest time), so the bar keeps its size.
+- The always-visible progress bar now follows the video every frame instead of once a second,
+  so it lines up exactly with the controls' seek bar as they cross over (no ghost or old time).
+========================================
 Xtra5s 1.73.3 (2026-11-27)
 Based on official Xtra 0ab697d (Xtra 2.60.10)
 

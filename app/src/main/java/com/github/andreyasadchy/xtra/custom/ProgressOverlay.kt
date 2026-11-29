@@ -63,6 +63,8 @@ object ProgressOverlay {
         val handler = Handler(Looper.getMainLooper())
         var chapters: List<Long> = emptyList()
         var attached = false
+        var lastPosition = -1L
+        var fixedFor = -1L
         val tick = object : Runnable {
             override fun run() {
                 if (!attached) return
@@ -118,9 +120,13 @@ object ProgressOverlay {
         if (container.isAttachedToWindow) start(state)
         // Controls shown / hidden, fullscreen changes.
         container.viewTreeObserver.addOnGlobalLayoutListener { if (state.attached) update(state) }
-        // Every frame the controls fade in or out, cross-fade with the real seek bar.
+        // Every frame the controls fade in or out, cross-fade with the real seek bar. Xtra5s: and
+        // keep the copy's position in step, so the two match exactly while they cross over.
         container.viewTreeObserver.addOnPreDrawListener {
-            if (state.shown) applyAlpha(state)
+            if (state.shown) {
+                applyAlpha(state)
+                syncPosition(state)
+            }
             true
         }
     }
@@ -181,6 +187,48 @@ object ProgressOverlay {
         listOf(state.bar, state.position, state.duration).forEach { if (it.alpha != alpha) it.alpha = alpha }
     }
 
+    /** Xtra5s: the copy's marker and time, from the player now (not once a second). */
+    private fun syncPosition(state: State) {
+        val player = state.player
+        if (!player.isAdded) return
+        val position = player.getCurrentPosition() ?: return
+        if (position == state.lastPosition) return
+        state.lastPosition = position
+        state.bar.setPosition(position)
+        val text = android.text.format.DateUtils.formatElapsedTime(position / 1000)
+        if (state.position.text.toString() != text) state.position.text = text
+    }
+
+    /** "1:23:45" with every digit swapped for the widest one: the most room that format takes. */
+    internal fun widest(text: String, widestDigit: Char): String = text.map { if (it.isDigit()) widestDigit else it }.joinToString("")
+
+    /**
+     * Xtra5s: fixed widths for the time labels, from the longest text this video can show, so the
+     * seek bar between them (and its chapter markers and muted bands) doesn't change width - and
+     * slide sideways - as the digits change.
+     */
+    private fun fixTimeWidths(state: State, total: Long) {
+        if (total == state.fixedFor) return
+        state.fixedFor = total
+        val totalText = android.text.format.DateUtils.formatElapsedTime(total / 1000)
+        fun fix(label: TextView?, sample: String) {
+            label ?: return
+            val paint = label.paint
+            val digit = ('0'..'9').maxByOrNull { paint.measureText(it.toString()) } ?: '0'
+            val width = paint.measureText(widest(sample, digit)).toInt() + label.paddingLeft + label.paddingRight + 2
+            if (label.minWidth != width) label.minWidth = width
+        }
+        fix(state.realPosition, totalText)
+        fix(state.position, totalText)
+        // The countdown can be as long as the video: "−1:23:45 / 1:23:45".
+        fix(state.realDuration, "−$totalText / $totalText")
+        fix(state.duration, "−$totalText / $totalText")
+        state.realPosition?.gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+        state.position.gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+        state.realDuration?.gravity = android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL
+        state.duration.gravity = android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL
+    }
+
     private fun update(state: State) {
         val player = state.player
         if (!player.isAdded || player.view == null) return
@@ -198,6 +246,7 @@ object ProgressOverlay {
         // End time on both timelines: "−time left in this chapter / total length".
         val isVod = ps.type == BasePlaybackService.VIDEO || ps.type == BasePlaybackService.OFFLINE_VIDEO || ps.type == BasePlaybackService.CLIP
         val total = player.getTotalDuration()?.takeIf { it > 0 }
+        if (isVod && total != null) fixTimeWidths(state, total)
         val endText = if (isVod && total != null) {
             val now = (player.getCurrentPosition() ?: 0L).coerceIn(0L, total)
             val chapterEnd = state.chapters.firstOrNull { it > now } ?: total

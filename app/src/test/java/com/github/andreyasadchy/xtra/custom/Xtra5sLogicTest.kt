@@ -286,6 +286,14 @@ class Xtra5sLogicTest {
         assertEquals(824, BatteryMove.labelLeft(1000, listOf(40, 40, 40), 62, 50))
     }
 
+    // ---- Seek bar: fixed-width time labels ----
+
+    @Test
+    fun timeLabelsWidestText() {
+        assertEquals("−8:88:88 / 8:88:88", ProgressOverlay.widest("−7:48:09 / 7:48:09", '8'))
+        assertEquals("00:00", ProgressOverlay.widest("44:31", '0'))
+    }
+
     // ---- Update check ----
 
     @Test

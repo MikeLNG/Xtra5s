@@ -1,4 +1,4 @@
-Xtra5s - feature list (version 1.73.3)
+Xtra5s - feature list (version 1.73.4)
 Everything official Xtra does, plus the features below.
 
 ========================================
