@@ -1,6 +1,14 @@
 Xtra5s changelog (newest first)
 
 ========================================
+Xtra5s 1.73.5 (2026-11-29)
+Based on official Xtra 0804ce1
+
+Official Xtra changes
+- gql recent messages
+- Add Sardinian (sc) translation (#1096)
+- Update strings.xml (#1094)
+========================================
 Xtra5s 1.73.4 (2026-11-29)
 Based on official Xtra 0ab697d (Xtra 2.60.10)
 
