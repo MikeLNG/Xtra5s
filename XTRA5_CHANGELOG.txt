@@ -1,6 +1,17 @@
 Xtra5s changelog (newest first)
 
 ========================================
+Xtra5s 1.73.6 (2026-12-02)
+Based on official Xtra aceb1ef
+
+Official Xtra changes
+- support reverse portrait orientation
+
+Behind the scenes
+- Official changes clashed with Xtra5s changes in these files; official Xtra's code
+  was taken and the Xtra5s changes were put back on top automatically:
+  app/src/main/AndroidManifest.xml
+========================================
 Xtra5s 1.73.5 (2026-11-29)
 Based on official Xtra 0804ce1
 
