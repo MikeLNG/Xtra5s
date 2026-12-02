@@ -16,7 +16,11 @@ object BatteryMove {
     const val PREF_SLOT = "xtra5s_battery_row_position"
     const val SPACER_TAG = "xtra5s_battery_spacer"
 
-    fun slot(view: View): Int = view.context.prefs().getString(PREF_SLOT, "0")?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+    /** Buttons to its right (0 = far right), or [CORNER]. */
+    fun slot(view: View): Int = view.context.prefs().getString(PREF_SLOT, "0")?.toIntOrNull()?.coerceAtLeast(CORNER) ?: 0
+
+    /** Top left corner of the video instead of the button row. */
+    const val CORNER = -1
 
     /** The row's buttons that show, left to right (not the battery's spacer). */
     fun buttons(row: ViewGroup): List<View> =

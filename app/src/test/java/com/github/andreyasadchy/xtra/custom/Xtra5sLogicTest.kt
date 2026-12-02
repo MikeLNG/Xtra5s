@@ -294,6 +294,18 @@ class Xtra5sLogicTest {
         assertEquals("00:00", ProgressOverlay.widest("44:31", '0'))
     }
 
+    // ---- Persistent viewer count / uptime ----
+
+    @Test
+    fun streamInfoLine() {
+        assertEquals("03:12", StreamInfoOverlay.uptime((3 * 60 + 12) * 60_000L + 59_000))
+        assertEquals("00:05", StreamInfoOverlay.uptime(5 * 60_000L))
+        assertEquals("👁 12,345   ·   ⏱ 03:12", StreamInfoOverlay.line("12,345", "03:12"))
+        assertEquals("👁 1.2K", StreamInfoOverlay.line("1.2K", null))
+        assertEquals("⏱ 03:12", StreamInfoOverlay.line(null, "03:12"))
+        assertNull(StreamInfoOverlay.line(null, null))
+    }
+
     // ---- Update check ----
 
     @Test

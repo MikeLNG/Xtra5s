@@ -105,6 +105,7 @@
         <item>5 buttons in</item>
         <item>6 buttons in</item>
         <item>Far left of the row</item>
+        <item>Top left corner of the video</item>
     </string-array>
     <string-array name="xtra5s_battery_position_values" translatable="false">
         <item>0</item>
@@ -115,7 +116,13 @@
         <item>5</item>
         <item>6</item>
         <item>99</item>
+        <item>-1</item>
     </string-array>
+    <string name="xtra5s_stream_info" translatable="false">Stream info under video (live)</string>
+    <string name="xtra5s_info_viewers" translatable="false">Viewer count</string>
+    <string name="xtra5s_info_uptime" translatable="false">Uptime (hh:mm)</string>
+    <string name="xtra5s_info_summary" translatable="false">In fullscreen, at the bottom left under the video while the controls are hidden</string>
+    <string name="xtra5s_info_faded_opacity" translatable="false">Opacity while idle</string>
     <string name="xtra5s_muted_parts" translatable="false">Muted parts (VODs)</string>
     <string name="xtra5s_muted_skip_button" translatable="false">Show skip button</string>
     <string name="xtra5s_muted_skip_button_summary" translatable="false">While a VOD plays a muted part, a button shows to skip to where the sound comes back (OK on a remote). Muted parts are always marked red on the seek bar.</string>

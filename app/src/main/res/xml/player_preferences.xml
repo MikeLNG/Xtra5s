@@ -208,6 +208,40 @@
 
     </PreferenceCategory>
 
+    <!-- Xtra5s custom: persistent viewer count / uptime -->
+    <PreferenceCategory
+        android:title="@string/xtra5s_stream_info"
+        app:iconSpaceReserved="false">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="xtra5s_info_viewers"
+            android:summary="@string/xtra5s_info_summary"
+            android:title="@string/xtra5s_info_viewers"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="xtra5s_info_uptime"
+            android:summary="@string/xtra5s_info_summary"
+            android:title="@string/xtra5s_info_uptime"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+
+        <SeekBarPreference
+            android:defaultValue="60"
+            android:key="xtra5s_info_faded_opacity"
+            android:max="100"
+            android:title="@string/xtra5s_info_faded_opacity"
+            app:iconSpaceReserved="false"
+            app:min="0"
+            app:seekBarIncrement="1"
+            app:showSeekBarValue="true"
+            app:singleLineTitle="false" />
+
+    </PreferenceCategory>
+
     <!-- Xtra5s custom: muted parts of VODs -->
     <PreferenceCategory
         android:title="@string/xtra5s_muted_parts"

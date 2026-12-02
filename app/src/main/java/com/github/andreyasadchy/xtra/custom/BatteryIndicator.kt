@@ -235,11 +235,12 @@ object BatteryIndicator {
             context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         // Xtra5s: its place in the button row (buttons to its right; 0 = right of the ⋮ menu).
         val slot = if (show) BatteryMove.slot(text) else 0
+        val corner = slot == BatteryMove.CORNER
         val inRow = slot > 0 && placeSpacer(indicator, slot)
         if (!inRow) removeSpacer(indicator)
         // Make room right of the ⋮ button (or give it back).
         val params = indicator.buttons.layoutParams as? ViewGroup.MarginLayoutParams
-        val wantedMargin = if (show && !inRow) indicator.originalButtonsMarginEnd + text.width + (6 * context.resources.displayMetrics.density).toInt() else indicator.originalButtonsMarginEnd
+        val wantedMargin = if (show && !inRow && !corner) indicator.originalButtonsMarginEnd + text.width + (6 * context.resources.displayMetrics.density).toInt() else indicator.originalButtonsMarginEnd
         if (params != null && params.marginEnd != wantedMargin && (!show || text.width > 0)) {
             params.marginEnd = wantedMargin
             indicator.buttons.layoutParams = params
@@ -262,7 +263,23 @@ object BatteryIndicator {
         val density = context.resources.displayMetrics.density
         val rowTop = (indicator.buttons.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin ?: (5 * density).toInt()
         val rowHeight = if (indicator.buttons.height > 0) indicator.buttons.height else (40 * density).toInt()
-        if (inRow) {
+        if (corner) {
+            // Top left corner of the video, level with the top-right buttons.
+            if (text.height > 0) {
+                val top = (rowTop + (rowHeight - text.height) / 2).coerceAtLeast(0)
+                val left = (10 * density).toInt()
+                (text.layoutParams as? FrameLayout.LayoutParams)?.let {
+                    val start = Gravity.TOP or Gravity.START
+                    if (it.topMargin != top || it.gravity != start || it.leftMargin != left || it.marginEnd != 0) {
+                        it.gravity = start
+                        it.leftMargin = left
+                        it.marginEnd = 0
+                        it.topMargin = top
+                        text.layoutParams = it
+                    }
+                }
+            }
+        } else if (inRow) {
             // Over its gap in the row, worked out from the row's layout (it hugs the right edge;
             // buttons are measured or 40dp), so it's the same whether the controls show or not.
             val row = indicator.buttons as? ViewGroup
