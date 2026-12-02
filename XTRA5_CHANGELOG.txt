@@ -1,6 +1,18 @@
 Xtra5s changelog (newest first)
 
 ========================================
+Xtra5s 1.74.0 (2026-12-02)
+Based on official Xtra aceb1ef
+
+New
+- Persistent viewer count and uptime on live streams (full-size, landscape): at the bottom left,
+  in the black bar under the video (or the video's bottom corner when there's no bar), e.g.
+  "👁 12,345 · ⏱ 03:12". Settings > Player > Stream info under video (live): Viewer count and
+  Uptime (hh:mm), each on / off (both off by default), and the opacity while idle. Shows while
+  the controls are hidden and fades out as they appear (they show their own viewer count and
+  uptime, and have buttons in that spot). The values are the controls' own, so they match.
+- Battery percentage position: new "Top left corner of the video" option.
+========================================
 Xtra5s 1.73.6 (2026-12-02)
 Based on official Xtra aceb1ef
 
