@@ -17,7 +17,7 @@
 2 app/src/main/java/com/github/andreyasadchy/xtra/ui/main/MainViewModel.kt
 1 app/src/main/java/com/github/andreyasadchy/xtra/ui/player/BasePlaybackService.kt
 2 app/src/main/java/com/github/andreyasadchy/xtra/ui/player/ExoPlayerFragment.kt
-13 app/src/main/java/com/github/andreyasadchy/xtra/ui/player/ExoPlayerService.kt
+21 app/src/main/java/com/github/andreyasadchy/xtra/ui/player/ExoPlayerService.kt
 1 app/src/main/java/com/github/andreyasadchy/xtra/ui/player/MediaPlayerFragment.kt
 9 app/src/main/java/com/github/andreyasadchy/xtra/ui/player/MediaPlayerService.kt
 5 app/src/main/java/com/github/andreyasadchy/xtra/ui/player/PlayerFragment.kt
@@ -30,7 +30,8 @@
 1 app/src/main/java/com/github/andreyasadchy/xtra/ui/view/AutoCompleteAdapter.kt
 1 app/src/main/java/com/github/andreyasadchy/xtra/util/C.kt
 8 app/src/main/java/com/github/andreyasadchy/xtra/util/chat/ChatAdapterUtils.kt
+1 app/src/main/java/com/github/andreyasadchy/xtra/util/chat/PubSubUtils.kt
 13 app/src/main/res/xml/chat_preferences.xml
-5 app/src/main/res/xml/player_preferences.xml
+6 app/src/main/res/xml/player_preferences.xml
 2 app/src/main/res/xml/root_preferences.xml
 5 app/src/main/res/xml/ui_preferences.xml

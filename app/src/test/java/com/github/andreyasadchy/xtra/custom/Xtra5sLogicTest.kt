@@ -306,6 +306,35 @@ class Xtra5sLogicTest {
         assertNull(StreamInfoOverlay.line(null, null))
     }
 
+    // ---- Ad diagnostics ----
+
+    @Test
+    fun adLogTokenAndInfo() {
+        val token = java.net.URLEncoder.encode("""{"adblock":false,"show_ads":true,"server_ads":true,"hide_ads":false,"subscriber":false,"turbo":false,"user_id":123,"user_ip":"1.2.3.4","device_id":"abc","player_type":"site","platform":"web","chansub":{"restricted_bitrates":[]}}""", "UTF-8")
+        val flags = AdLog.tokenFlags("https://usher.ttvnw.net/api/channel/hls/x.m3u8?allow_source=true&sig=SECRET&token=$token&p=1")!!
+        assertTrue(flags.contains("show_ads=true"))
+        assertTrue(flags.contains("server_ads=true"))
+        assertTrue(flags.contains("player_type=site"))
+        assertFalse(flags.contains("123")) // never the user ID
+        assertFalse(flags.contains("1.2.3.4")) // never the IP
+        assertFalse(flags.contains("abc")) // never the device ID
+        assertFalse(flags.contains("SECRET"))
+        assertNull(AdLog.tokenFlags("https://example.com/playlist.m3u8"))
+
+        val info = AdLog.twitchInfo(listOf("#EXTM3U", """#EXT-X-TWITCH-INFO:NODE="video-edge-1",MANIFEST-NODE="video-weaver.fra05",CLUSTER="fra05",USER-IP="1.2.3.4",SERVING-ID="sid",USER-COUNTRY="DE",VIDEO-SESSION-ID="vsid",BROADCAST-ID="42",STREAM-TIME="123.4",ORIGIN="s3""""))!!
+        assertTrue(info.contains("USER-COUNTRY=DE"))
+        assertTrue(info.contains("CLUSTER=fra05"))
+        assertTrue(info.contains("BROADCAST-ID=42"))
+        assertFalse(info.contains("1.2.3.4")) // never the IP
+        assertFalse(info.contains("sid")) // no session / serving IDs
+        assertNull(AdLog.twitchInfo(listOf("#EXTM3U")))
+
+        assertTrue(AdLog.isAdTitle("Amazon|123"))
+        assertTrue(AdLog.isAdTitle("DCM"))
+        assertFalse(AdLog.isAdTitle("live"))
+        assertEquals("a".repeat(80) + "…(100)", AdLog.short("a".repeat(100)))
+    }
+
     // ---- Update check ----
 
     @Test

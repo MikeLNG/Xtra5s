@@ -123,6 +123,9 @@
     <string name="xtra5s_info_uptime" translatable="false">Uptime (hh:mm)</string>
     <string name="xtra5s_info_summary" translatable="false">In fullscreen, at the bottom left under the video while the controls are hidden</string>
     <string name="xtra5s_info_faded_opacity" translatable="false">Opacity while idle</string>
+    <string name="xtra5s_adlog" translatable="false">Ad diagnostics</string>
+    <string name="xtra5s_adlog_button" translatable="false">Show the ● REC button</string>
+    <string name="xtra5s_adlog_button_summary" translatable="false">On live streams, a player button that records why ads get through (or don\'t) to a text file in Download/Xtra5s diagnostics. Tap to start / stop; long-press while recording to mark a moment</string>
     <string name="xtra5s_muted_parts" translatable="false">Muted parts (VODs)</string>
     <string name="xtra5s_muted_skip_button" translatable="false">Show skip button</string>
     <string name="xtra5s_muted_skip_button_summary" translatable="false">While a VOD plays a muted part, a button shows to skip to where the sound comes back (OK on a remote). Muted parts are always marked red on the seek bar.</string>
@@ -160,6 +163,7 @@
         <item>- Hold OK on a live stream: reloads the stream (like Restart player).</item>
         <item>- Hold Back: closes the video.</item>
         <item># Video player (touch)</item>
+        <item>- ● REC button (live streams, top right): tap to start / stop recording ad diagnostics (gold while recording; saved to Download/Xtra5s diagnostics, with Share). Long-press while recording: ⚑ MARK the moment.</item>
         <item>- ! button (top right): the channel\'s chat-bot commands (Nightbot, StreamElements, Fossabot) and their replies, in a table you can scroll and search, with emotes shown as in chat. Tap a command: puts it in your message box (or copies it if chat isn\'t open). Long-press: copies the reply. Also in each Dual Stream video\'s controls.</item>
         <item>- Touch and hold the video (a short buzz), then slide left / right: changes the volume (half the video\'s width is 0 to 100%), with a volume bar while you slide. Same volume as the Volume button.</item>
         <item>- VODs: double-tap the left / right side of the video (outer 40%): rewinds / fast-forwards by the rewind / forward amount (10s by default), YouTube-style; keep tapping that side to add more, the other side to go the other way. Double-tapping the middle still toggles the chat.</item>

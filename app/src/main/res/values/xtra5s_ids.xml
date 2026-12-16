@@ -5,6 +5,7 @@
     <item name="xtra5s_sbs_chat_right" type="id" />
     <!-- Chat commands button in the player -->
     <item name="xtra5s_player_commands" type="id" />
+    <item name="xtra5s_player_adlog" type="id" />
     <!-- Channels cards that open their chat on long-press -->
     <item name="xtra5s_channel_chat" type="id" />
     <!-- Chat lists whose taps release the input cursor -->

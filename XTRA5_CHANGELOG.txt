@@ -1,6 +1,31 @@
 Xtra5s changelog (newest first)
 
 ========================================
+Xtra5s 1.75.0 (2026-12-16)
+Based on official Xtra aceb1efb
+
+New
+- Ad diagnostics, to find out why ads get through (or don't): a ● REC button in the player's
+  top-right buttons on live streams. Tap to start / stop recording (gold while recording; when
+  it stops it says where the file is, with Share); long-press while recording writes ⚑ MARK
+  ("I just saw an ad"). Each recording is a text file in Download/Xtra5s diagnostics/
+  (<channel>_<date-time>.txt), one timestamped event per line, worded like Chatterino5's Watch
+  diagnostics so the two can be compared. It records:
+  - your ad settings (player type, platform, codecs, login token, hide ads, stream proxy and
+    video swap with how many entries, custom token proxy);
+  - every stream request and why it was made (opening, restart, retry, quality change, audio
+    only, background), the source and playlist host, Twitch's playback token ad flags
+    (show_ads, server_ads, hide_ads, subscriber, turbo...) and Twitch's server info (country,
+    cluster, node, broadcast...);
+  - every ad marker as it first appears, with all of Twitch's ad fields and how many seconds
+    before playback reaches it, plus stream breaks and prefetch segments;
+  - ad breaks (exactly what counted as an ad), each stream proxy / video swap backup tried and
+    whether it had ads too or failed, hiding / showing the stream, back to the stream, the
+    streamer's own ad breaks, buffering, quality changes and failures;
+  - a summary when it stops (ad breaks, seconds of ads, on a backup, hidden, shown).
+  Never recorded: your IP address, login, user / device IDs, token signatures or proxy
+  addresses (host names only). Settings > Player > Ad diagnostics hides the button.
+========================================
 Xtra5s 1.74.0 (2026-12-02)
 Based on official Xtra aceb1ef
 

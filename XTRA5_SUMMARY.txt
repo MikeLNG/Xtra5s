@@ -1,4 +1,4 @@
-Xtra5s - feature list (version 1.74.0)
+Xtra5s - feature list (version 1.75.0)
 Everything official Xtra does, plus the features below.
 
 ========================================
@@ -70,6 +70,8 @@ Watching
   the start / end at the very edge of the screen. The video keeps playing until you let go.
 - Double-tap the left or right side of a VOD to rewind or fast-forward, just like YouTube; keep
   tapping to go further.
+- Ad diagnostics: one tap on the ● REC button records what Twitch sends and how ads were
+  handled during a stream to a text file, to see why an ad got through.
 - Muted parts of VODs are marked red on the seek bar, and a "Skip" button (or OK on a remote)
   jumps past the one you're in.
 - Settings button right in the player, and playback picks up where it left off when you return.

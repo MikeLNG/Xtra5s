@@ -242,6 +242,21 @@
 
     </PreferenceCategory>
 
+    <!-- Xtra5s custom: ad diagnostics -->
+    <PreferenceCategory
+        android:title="@string/xtra5s_adlog"
+        app:iconSpaceReserved="false">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="xtra5s_adlog_button"
+            android:summary="@string/xtra5s_adlog_button_summary"
+            android:title="@string/xtra5s_adlog_button"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+
+    </PreferenceCategory>
+
     <!-- Xtra5s custom: muted parts of VODs -->
     <PreferenceCategory
         android:title="@string/xtra5s_muted_parts"

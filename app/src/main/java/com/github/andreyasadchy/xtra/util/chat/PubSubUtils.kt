@@ -10,6 +10,7 @@ import kotlin.time.Instant
 
 object PubSubUtils {
     fun parsePlaybackMessage(message: JSONObject): PlaybackMessage? {
+        com.github.andreyasadchy.xtra.custom.AdLog.onPubSub(message) // Xtra5s custom: the streamer's ad breaks, for ad diagnostics
         val messageType = message.optString("type")
         return when {
             messageType.startsWith("viewcount") -> PlaybackMessage(viewers = if (!message.isNull("viewers")) message.optInt("viewers") else null)

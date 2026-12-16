@@ -704,6 +704,7 @@ class ExoPlayerService : BasePlaybackService() {
             this.player = player
             player.addListener(playerListener)
             com.github.andreyasadchy.xtra.custom.AudioGuard.watchLiveResume(player) { type == STREAM } // Xtra5 custom
+            com.github.andreyasadchy.xtra.custom.AdLog.watchMain(this, player) // Xtra5s custom: ad diagnostics
             val session = MediaSession(this, "ExoPlayerService")
             this.session = session
             session.setCallback(sessionCallback)
@@ -904,6 +905,7 @@ class ExoPlayerService : BasePlaybackService() {
     }
 
     private suspend fun loadStream(restorePauseState: Boolean = false, restart: Boolean = false) {
+        com.github.andreyasadchy.xtra.custom.AdLog.reason(if (restart) "restart" else "opening the stream") // Xtra5s custom: ad diagnostics
         channelLogin?.let { channelLogin ->
             var streamProxy = if (useStreamProxy) {
                 streamProxyList?.getOrNull(currentStreamProxy).also {
@@ -1474,6 +1476,7 @@ class ExoPlayerService : BasePlaybackService() {
     }
 
     fun retry(item: String) {
+        com.github.andreyasadchy.xtra.custom.AdLog.reason("retry ($item)") // Xtra5s custom: ad diagnostics
         when (item) {
             "refreshStream" -> {
                 lifecycleScope.launch {
@@ -1494,6 +1497,7 @@ class ExoPlayerService : BasePlaybackService() {
     }
 
     fun changeQuality(selectedQuality: VideoQuality?) {
+        com.github.andreyasadchy.xtra.custom.AdLog.reason("quality change to ${selectedQuality?.name}") // Xtra5s custom: ad diagnostics
         previousQuality = quality
         quality = selectedQuality
         quality?.let { quality ->
@@ -1724,6 +1728,7 @@ class ExoPlayerService : BasePlaybackService() {
             }.build()
             player.addListener(playerListener)
             com.github.andreyasadchy.xtra.custom.AudioGuard.watchLiveResume(player) { type == STREAM } // Xtra5 custom
+            com.github.andreyasadchy.xtra.custom.AdLog.watchSecondary(this@ExoPlayerService, player, streamProxy?.host, videoSwap?.let { "${it.playerType ?: "?"}/${it.platform ?: "?"}" }) // Xtra5s custom: ad diagnostics
             val url = if (streamProxy != null) {
                 quality?.url
             } else {
@@ -2165,6 +2170,7 @@ class ExoPlayerService : BasePlaybackService() {
     }
 
     fun restartPlayer() {
+        com.github.andreyasadchy.xtra.custom.AdLog.reason("restart player") // Xtra5s custom: ad diagnostics
         if (quality?.name != VideoQuality.CHAT_ONLY_QUALITY) {
             lifecycleScope.launch {
                 if (secondaryPlayer != null) {
@@ -2176,6 +2182,7 @@ class ExoPlayerService : BasePlaybackService() {
     }
 
     fun startAudioOnly() {
+        com.github.andreyasadchy.xtra.custom.AdLog.reason("audio only") // Xtra5s custom: ad diagnostics
         player?.let { player ->
             if (quality?.name != VideoQuality.AUDIO_ONLY_QUALITY) {
                 restoreQuality = true
@@ -2207,6 +2214,7 @@ class ExoPlayerService : BasePlaybackService() {
     }
 
     fun stop(isInPIPMode: Boolean) {
+        com.github.andreyasadchy.xtra.custom.AdLog.reason("app in the background (audio only)") // Xtra5s custom: ad diagnostics
         player?.let { player ->
             val isInteractive = (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
             if ((!isInPIPMode && isInteractive && prefs().getBoolean(C.PLAYER_BACKGROUND_AUDIO, true))
