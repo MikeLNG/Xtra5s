@@ -1,6 +1,45 @@
 Xtra5s changelog (newest first)
 
 ========================================
+Xtra5s 1.76.0 (2026-12-18)
+Based on official Xtra aceb1efb
+
+New
+- Ad log for each channel, always on: every live stream you watch adds its ad events to
+  Download/Xtra5s ad logs/<channel>.txt (Companion: Xtra5s Companion ad logs; on Android 9 and
+  older, which can't write to Download without a permission: Android/data/<app>/files/Xtra5s
+  ad logs). Lines older than 7 days are dropped when the channel is opened again, and files of
+  channels not watched for 7 days are deleted. Chatterino5 writes exactly the same lines
+  (tagged C5 instead of X5s) to its own Watch ad logs folder, so the two files can be put side
+  by side. Each session has:
+  - "=== Opened <channel>" with the app version and Android version, and your ad settings
+    (player type, hide ads, video swap, the proxies in order);
+  - every stream request and why it was made (opening, restart, retry, quality change...),
+    where it came from (a proxy's host, or direct), the quality and playlist host, Twitch's
+    playback token ad flags and server info;
+  - every ad marker as it first appears and how far from the newest segment it starts;
+  - ad breaks (exactly what counted as an ad), each backup tried and whether it had ads too or
+    failed, hiding / showing the stream or playing the ad, and how long the break lasted;
+  - playback failures, the stream ending, quality changes;
+  - "=== Closed <channel> after h:mm:ss" with the session's ad breaks and seconds of ads (on a
+    backup, hidden, shown).
+  Never logged: your IP address, login, user / device IDs, token signatures. Settings > Player
+  > Ad diagnostics > Keep an ad log for each channel turns it off.
+
+Changed
+- Ad diagnostics recordings (● REC) use the same wording as the ad log and Chatterino5 for
+  stream requests, ad markers, ad breaks, backups and hiding; video swap backups are written
+  platform/player type (android/autoplay), as in Chatterino5's settings.
+
+Fixed
+- Ad diagnostics: hiding the stream during an ad is now noticed (the volume goes to 0 just
+  after the video is turned off), and hiding for a backup isn't written as hiding the stream.
+- Ad diagnostics: the source of a stream (a custom proxy) is named instead of "direct".
+
+Behind the scenes
+- New custom/AdHistory.kt (the per-channel files and the shared line format, tested against
+  Chatterino5's output); custom/AdLog.kt follows the stream for both logs.
+========================================
 Xtra5s 1.75.0 (2026-12-16)
 Based on official Xtra aceb1efb
 

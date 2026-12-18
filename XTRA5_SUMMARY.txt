@@ -70,6 +70,9 @@ Watching
   the start / end at the very edge of the screen. The video keeps playing until you let go.
 - Double-tap the left or right side of a VOD to rewind or fast-forward, just like YouTube; keep
   tapping to go further.
+- Ad log for each channel, always on: every ad break on a live stream (where it came from,
+  what was tried, how long it lasted) goes into a text file per channel, kept for a week, in
+  the same format as Chatterino5's, to compare the two apps.
 - Ad diagnostics: one tap on the ● REC button records what Twitch sends and how ads were
   handled during a stream to a text file, to see why an ad got through.
 - Muted parts of VODs are marked red on the seek bar, and a "Skip" button (or OK on a remote)

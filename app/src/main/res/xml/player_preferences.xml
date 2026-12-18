@@ -249,6 +249,14 @@
 
         <SwitchPreferenceCompat
             android:defaultValue="true"
+            android:key="xtra5s_ad_history"
+            android:summary="@string/xtra5s_ad_history_summary"
+            android:title="@string/xtra5s_ad_history"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
             android:key="xtra5s_adlog_button"
             android:summary="@string/xtra5s_adlog_button_summary"
             android:title="@string/xtra5s_adlog_button"

@@ -1728,7 +1728,7 @@ class ExoPlayerService : BasePlaybackService() {
             }.build()
             player.addListener(playerListener)
             com.github.andreyasadchy.xtra.custom.AudioGuard.watchLiveResume(player) { type == STREAM } // Xtra5 custom
-            com.github.andreyasadchy.xtra.custom.AdLog.watchSecondary(this@ExoPlayerService, player, streamProxy?.host, videoSwap?.let { "${it.playerType ?: "?"}/${it.platform ?: "?"}" }) // Xtra5s custom: ad diagnostics
+            com.github.andreyasadchy.xtra.custom.AdLog.watchSecondary(this@ExoPlayerService, player, streamProxy?.host, videoSwap?.let { "${it.platform ?: "?"}/${it.playerType ?: "?"}" }) // Xtra5s custom: ad diagnostics
             val url = if (streamProxy != null) {
                 quality?.url
             } else {

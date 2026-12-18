@@ -20,6 +20,8 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.hls.HlsManifest
 import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
 import com.github.andreyasadchy.xtra.BuildConfig
+import com.github.andreyasadchy.xtra.model.ui.CustomProxy
+import com.github.andreyasadchy.xtra.model.ui.StreamProxy
 import com.github.andreyasadchy.xtra.ui.player.BasePlaybackService
 import com.github.andreyasadchy.xtra.ui.player.ExoPlayerService
 import com.github.andreyasadchy.xtra.util.C
@@ -32,20 +34,17 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Xtra5s custom: ad diagnostics for live streams, to find out why ads get through. Same events
- * and wording as Chatterino5's Watch diagnostics, so the two logs can be compared.
- *
- * The player's ● REC button starts / stops a recording (long-press while recording: ⚑ MARK).
- * Each recording is one text file in Download/Xtra5s diagnostics/ (<channel>_<date-time>.txt),
- * one timestamped event per line:
- *  - the ad settings, and for every stream request: why it was made, the source and playlist
- *    host, Twitch's playback token ad flags (show_ads, server_ads, hide_ads, subscriber, turbo...),
- *    and Twitch's server info (country, cluster, node...);
- *  - every ad marker as it first appears (all its X-TV-TWITCH-AD-* fields, and how long before
- *    playback reaches it), stream breaks (DISCONTINUITY) and prefetch segments;
- *  - ad breaks (what counted as an ad), each backup (stream proxy / video swap) and why it was
- *    skipped, hiding / showing the stream, the streamer's own ad breaks (from Twitch's live
- *    events), buffering, quality changes, failures; and a summary when it stops.
+ * Xtra5s custom: follows ads on live streams, for two logs with the same wording as
+ * Chatterino5's, so the apps can be compared:
+ *  - the always-on ad log (AdHistory): one file per channel, kept for 7 days;
+ *  - ad diagnostics recordings: the player's ● REC button starts / stops one (long-press while
+ *    recording: ⚑ MARK), one text file in Download/Xtra5s diagnostics/ (<channel>_<date-time>.txt)
+ *    with everything below plus buffering, stream breaks (DISCONTINUITY), prefetch segments, the
+ *    streamer's own ad breaks (from Twitch's live events) and marks.
+ * Both get: the ad settings, every stream request (why it was made, the source, quality, playlist
+ * host, Twitch's playback token ad flags and server info), every ad marker as it first appears,
+ * ad breaks (what counted as an ad), each backup (stream proxy / video swap) and why it was
+ * skipped, hiding / showing the stream, quality changes and failures.
  * Never logged: your IP address, login, user / device IDs, token signatures, proxy addresses
  * (host names only).
  * Upstream hooks: ExoPlayerService (main and backup players created; why a stream is requested)
@@ -56,6 +55,7 @@ object AdLog {
     const val PREF_BUTTON = "xtra5s_adlog_button"
     private const val FLUSH_MS = 3000L
     private const val MAX_VALUE = 80
+    private const val CHECK_DELAY_MS = 500L
 
     private val handler by lazy { Handler(Looper.getMainLooper()) }
     private val time = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
@@ -128,7 +128,6 @@ object AdLog {
         lines = ArrayList()
         fileName = "${channel}_${SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Date())}.txt"
         fileUri = null
-        resetStream()
         stats = Stats()
         recording = true
         val app = appContext!!
@@ -141,7 +140,19 @@ object AdLog {
             " · video swap=${prefs.getBoolean(C.PLAYER_USE_VIDEO_SWAP, false)} (${count(svc, "videoSwapList")})" +
             " · custom token proxy=${prefs.getBoolean(C.PLAYER_USE_CUSTOM_PROXY, true) && prefs.getBoolean(C.PROXY_PLAYBACK_ACCESS_TOKEN, false)}")
         write("")
-        svc?.player?.let { player -> if (svc.type == BasePlaybackService.STREAM) checkMain(svc, player, initial = true) }
+        // The stream as it is now (the ad log may already have its request; this file starts here).
+        svc?.player?.let { player ->
+            val manifest = player.currentManifest as? HlsManifest
+            if (svc.type == BasePlaybackService.STREAM && manifest != null) {
+                val url = player.currentMediaItem?.localConfiguration?.uri?.toString()
+                if (lastUri == null) {
+                    lastUri = url
+                    requestPending = false
+                    mainSource = AdHistory.source(url, mainSource)
+                }
+                requestLines(svc, manifest, url, "already playing when recording started").forEach { event(it) }
+            }
+        }
         handler.removeCallbacks(flush)
         handler.postDelayed(flush, FLUSH_MS)
     }
@@ -149,7 +160,7 @@ object AdLog {
     /** Stops; returns where the file is (for the message), or null. */
     fun stop(): String? {
         if (!recording) return null
-        endBreak()
+        tick()
         event("Recording stopped")
         write("")
         write("Summary: ${stats.breaks} ad break(s) · ads ${secs(stats.adMs)} s · on a backup ${secs(stats.backupMs)} s · hidden ${secs(stats.hiddenMs)} s · shown ${secs(stats.shownMs)} s · streamer ad breaks ${stats.streamerBreaks} · stream requests ${stats.requests} · marks ${stats.marks}")
@@ -173,20 +184,25 @@ object AdLog {
     private fun folder() = appContext?.let { if (CompanionApp.isCompanion(it)) "Xtra5s Companion diagnostics" else "Xtra5s diagnostics" } ?: "Xtra5s diagnostics"
     private fun secs(ms: Long) = ms / 1000
 
-    private fun count(svc: ExoPlayerService?, field: String): String = try {
-        val f = ExoPlayerService::class.java.getDeclaredField(field)
-        f.isAccessible = true
-        val list = f.get(svc) as? List<*>
-        if (list == null) "not loaded" else "${list.size} entries"
-    } catch (_: Exception) { "?" }
+    private fun count(svc: ExoPlayerService?, name: String): String {
+        val list = svc?.let { field(it, name) } as? List<*>
+        return if (list == null) "not loaded" else "${list.size} entries"
+    }
 
     private fun write(line: String) {
         synchronized(lines) { lines.add(line) }
     }
 
+    /** A line for the diagnostics recording only (if recording). */
     fun event(text: String) {
         if (!recording) return
         write("${time.format(Date())}  $text")
+    }
+
+    /** A line for both the ad log and the diagnostics recording. */
+    private fun ad(text: String) {
+        event(text)
+        AdHistory.event(text)
     }
 
     private val flush = object : Runnable {
@@ -214,7 +230,7 @@ object AdLog {
         } catch (_: Exception) {}
     }
 
-    // ---- Stream state ----
+    // ---- Following the stream (for both logs) ----
 
     private class Stats {
         var breaks = 0
@@ -229,20 +245,26 @@ object AdLog {
 
     private var stats = Stats()
     private var lastUri: String? = null
+    private var requestPending = false
     private var pendingReason: String? = null
+    /** Where the main stream comes from: "direct" or a proxy's host. */
+    private var mainSource: String? = null
     private val markersSeen = HashSet<String>()
     private var lastDiscontinuity = -1
     private var lastPrefetch = -1
     private var inBreak = false
     private var breakStarted = 0L
+    private var noBackupLogged = false
     private var lastTick = 0L
     private var hidden = false
-    private var backupLabel: String? = null
+    /** The backup player playing in place of the stream (once its playlist had no ad). */
+    private var backupPlayer: WeakReference<ExoPlayer>? = null
     private var lastQuality: String? = null
     private var buffering = false
 
     private fun resetStream() {
         lastUri = null
+        mainSource = null
         markersSeen.clear()
         lastDiscontinuity = -1
         lastPrefetch = -1
@@ -251,9 +273,87 @@ object AdLog {
         lastQuality = null
     }
 
+    /** Either log wants the events: a recording, or the ad log (Settings, on by default). */
+    private fun tracking(context: Context) = recording || AdHistory.enabled(context)
+
+    /** The service's own state (private there; names are kept in release builds: -dontobfuscate). */
+    private fun field(svc: ExoPlayerService, name: String): Any? = try {
+        ExoPlayerService::class.java.getDeclaredField(name).apply { isAccessible = true }.get(svc)
+    } catch (_: Exception) { null }
+
+    private fun flag(svc: ExoPlayerService, name: String) = field(svc, name) as? Boolean ?: false
+
+    /** A backup is (being) played in place of the stream. */
+    private fun backupActive(svc: ExoPlayerService) =
+        svc.secondaryPlayer != null || flag(svc, "videoSwapActive") || flag(svc, "proxyMediaPlaylist")
+
     /** Called from the service before it asks Twitch for the stream (or a new quality). */
     fun reason(text: String) {
-        pendingReason = text
+        when {
+            // The generic reasons loadStream gives don't replace a more specific one.
+            text == "opening the stream" -> if (pendingReason == null) pendingReason = "opening"
+            text == "restart" -> if (pendingReason == null) pendingReason = "restart"
+            text == "retry (refreshStream)" -> pendingReason = "retry"
+            text.startsWith("quality change to ") -> {
+                pendingReason = text
+                service?.get()?.let { svc ->
+                    if (tracking(svc) && svc.type == BasePlaybackService.STREAM) ad("Quality → ${text.removePrefix("quality change to ")}")
+                }
+            }
+            else -> pendingReason = text
+        }
+    }
+
+    /** Opens the ad log for the channel playing (closing another channel's). */
+    private fun ensureSession(svc: ExoPlayerService) {
+        val channel = svc.channelLogin?.lowercase() ?: return
+        if (!AdHistory.enabled(svc)) {
+            AdHistory.close()
+            return
+        }
+        if (AdHistory.channel() == channel) return
+        if (AdHistory.channel() != null) endSession()
+        AdHistory.open(svc, channel, appName(svc))
+        AdHistory.event(settingsLine(svc))
+        if (pendingReason == null) pendingReason = "opening"
+    }
+
+    private fun endSession() {
+        endBreak()
+        AdHistory.close()
+        resetStream()
+    }
+
+    private fun settingsLine(svc: ExoPlayerService): String {
+        val prefs = svc.prefs()
+        val sources = ArrayList<String>()
+        if (svc.useCustomProxy) {
+            (field(svc, "customProxyList") as? List<*>)?.forEach { p ->
+                (p as? CustomProxy)?.url?.let { url -> sources.add(AdHistory.source(if (url.contains("://")) url else "https://$url", null)) }
+            }
+        }
+        if (svc.useStreamProxy) {
+            (field(svc, "streamProxyList") as? List<*>)?.forEach { p -> (p as? StreamProxy)?.host?.let { sources.add(it) } }
+        }
+        sources.add("direct")
+        return AdHistory.settingsLine(
+            player = "${prefs.getString(C.TOKEN_PLATFORM, "web")}/${prefs.getString(C.TOKEN_PLAYER_TYPE, "site")}",
+            hideAds = prefs.getBoolean(C.PLAYER_HIDE_ADS, false),
+            videoSwap = prefs.getBoolean(C.PLAYER_USE_VIDEO_SWAP, false),
+            backups = (field(svc, "videoSwapList") as? List<*>)?.size,
+            swapUsed = flag(svc, "useVideoSwap"),
+            sources = sources,
+        )
+    }
+
+    /** "Stream request (why): via … · quality … · playlist from …", the token's ad flags, Twitch's info. */
+    private fun requestLines(svc: ExoPlayerService, manifest: HlsManifest, url: String?, why: String): List<String> {
+        val out = arrayListOf(
+            "Stream request ($why): via ${mainSource ?: "?"} · quality ${svc.quality?.name ?: "?"} · playlist from ${host(manifest.mediaPlaylist.baseUri)}",
+            "Token: ${tokenFlags(url) ?: if (mainSource == "direct") "not in the playlist address" else "not in the playlist address (proxy)"}",
+        )
+        twitchInfo(manifest.multivariantPlaylist.tags)?.let { out.add("Twitch info: $it") }
+        return out
     }
 
     /** Called from the service when its main player is created. */
@@ -261,18 +361,30 @@ object AdLog {
         service = WeakReference(svc)
         player.addListener(object : Player.Listener {
             override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-                if (recording && svc.type == BasePlaybackService.STREAM) checkMain(svc, player)
+                if (!tracking(svc)) {
+                    AdHistory.close()
+                    return
+                }
+                if (svc.type != BasePlaybackService.STREAM || timeline.isEmpty) {
+                    if (AdHistory.channel() != null) endSession()
+                    return
+                }
+                ensureSession(svc)
+                if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) requestPending = true
+                checkMain(svc, player)
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (!recording || svc.type != BasePlaybackService.STREAM) return
+                if (!tracking(svc) || svc.type != BasePlaybackService.STREAM) return
                 if (playbackState == Player.STATE_BUFFERING && !buffering) { buffering = true; event("Buffering started") }
                 else if (playbackState == Player.STATE_READY && buffering) { buffering = false; event("Buffering ended") }
-                else if (playbackState == Player.STATE_ENDED) event("Stream ended (offline or proxy cut off)")
+                else if (playbackState == Player.STATE_ENDED) ad("Stream ended (offline or proxy cut off)")
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                if (recording && svc.type == BasePlaybackService.STREAM) event("Playback failed: ${error.errorCodeName}: ${short(error.message ?: "")}")
+                if (!tracking(svc) || svc.type != BasePlaybackService.STREAM) return
+                ensureSession(svc)
+                ad("Playback failed: ${error.errorCodeName}: ${short(error.message ?: "")}")
             }
 
             override fun onTracksChanged(tracks: Tracks) {
@@ -283,58 +395,80 @@ object AdLog {
                     tracks.groups.none { it.type == MediaC.TRACK_TYPE_VIDEO } -> "audio only"
                     else -> null
                 }
-                if (quality != null && quality != lastQuality) { lastQuality = quality; event("Quality → $quality") }
+                if (quality != null && quality != lastQuality) { lastQuality = quality; event("Playing $quality") }
             }
 
-            override fun onTrackSelectionParametersChanged(parameters: TrackSelectionParameters) {
-                if (!recording || svc.type != BasePlaybackService.STREAM) return
-                val nowHidden = parameters.disabledTrackTypes.contains(MediaC.TRACK_TYPE_VIDEO) && player.volume == 0f
-                if (nowHidden != hidden) {
-                    tick()
-                    hidden = nowHidden
-                    if (svc.secondaryPlayer == null) event(if (nowHidden) "Ad: hiding the stream until it's over" else "Ad: showing the stream again")
-                }
+            override fun onTrackSelectionParametersChanged(parameters: TrackSelectionParameters) = updateHidden(svc, player)
+
+            override fun onVolumeChanged(volume: Float) = updateHidden(svc, player)
+        })
+        player.addAnalyticsListener(object : AnalyticsListener {
+            override fun onPlayerReleased(eventTime: AnalyticsListener.EventTime) {
+                if (AdHistory.channel() != null) endSession()
             }
         })
     }
 
+    /** Hiding during ads: the service turns the video off and the volume to 0. */
+    private fun updateHidden(svc: ExoPlayerService, player: ExoPlayer) {
+        if (!tracking(svc) || svc.type != BasePlaybackService.STREAM) return
+        val nowHidden = player.trackSelectionParameters.disabledTrackTypes.contains(MediaC.TRACK_TYPE_VIDEO) && player.volume == 0f
+        if (nowHidden == hidden) return
+        tick()
+        hidden = nowHidden
+        // For a backup the stream is hidden too, and the backup is created a moment later.
+        handler.postDelayed({
+            if (hidden == nowHidden && !backupActive(svc)) {
+                ad(if (nowHidden) "Hiding the stream until the ad is over" else "Showing the stream again")
+            }
+        }, CHECK_DELAY_MS)
+    }
+
     /** Called from the service when a backup player (stream proxy or video swap) is created. */
     fun watchSecondary(svc: ExoPlayerService, player: ExoPlayer, proxyHost: String?, swap: String?) {
-        if (!recording) return
+        if (!tracking(svc)) return
         val label = when {
-            proxyHost != null -> "stream proxy $proxyHost"
-            swap != null -> "video swap $swap"
-            else -> "backup"
+            proxyHost != null -> "Backup stream proxy $proxyHost"
+            swap != null -> "Backup video swap $swap"
+            else -> "Backup"
         }
         tick()
-        backupLabel = label
-        event("Ad: playing $label")
         var reported = false
+        var hadAds = false
+        var failed = false
         player.addListener(object : Player.Listener {
             override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-                if (!recording) return
-                val playlist = (player.currentManifest as? HlsManifest)?.mediaPlaylist ?: return
+                val manifest = player.currentManifest as? HlsManifest ?: return
+                val reasonText = adReason(manifest.mediaPlaylist)
                 if (!reported) {
                     reported = true
                     val url = player.currentMediaItem?.localConfiguration?.uri?.toString()
-                    event("$label: playlist from ${host(url)}${tokenFlags(url)?.let { " · token: $it" } ?: ""}")
-                    (player.currentManifest as? HlsManifest)?.multivariantPlaylist?.tags?.let { tags -> twitchInfo(tags)?.let { event("$label: Twitch info: $it") } }
+                    event("$label: playlist from ${host(manifest.mediaPlaylist.baseUri)}${tokenFlags(url)?.let { " · token: $it" } ?: ""}")
+                    twitchInfo(manifest.multivariantPlaylist.tags)?.let { event("$label: Twitch info: $it") }
+                    if (reasonText == null) {
+                        tick()
+                        backupPlayer = WeakReference(player)
+                        ad("$label: playing")
+                    }
                 }
-                val reasonText = adReason(playlist)
-                if (reasonText != null) event("Ad: $label has ads too ($reasonText)")
+                if (reasonText != null && !hadAds) {
+                    hadAds = true
+                    ad("$label: has ads too ($reasonText)")
+                }
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                if (recording) event("Ad: $label failed: ${error.errorCodeName}: ${short(error.message ?: "")}")
+                if (failed) return
+                failed = true
+                ad("$label: failed (${error.errorCodeName}: ${short(error.message ?: "")})")
             }
         })
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onPlayerReleased(eventTime: AnalyticsListener.EventTime) {
-                if (!recording) return
                 tick()
-                if (backupLabel == label) {
-                    backupLabel = null
-                    event("Ad: back to the stream")
+                if (backupPlayer?.get() === player) {
+                    backupPlayer = null
+                    ad("Back to the stream")
                 }
             }
         })
@@ -354,13 +488,12 @@ object AdLog {
     /** What counted as an ad on the newest segment, or null (same rules as the player's own check). */
     private fun adReason(playlist: HlsMediaPlaylist): String? {
         val segment = playlist.segments.lastOrNull() ?: return null
-        if (isAdTitle(segment.title)) return "segment title \"${segment.title}\""
+        if (isAdTitle(segment.title)) return AdHistory.titleReason(segment.title)
         val segmentStart = playlist.startTimeUs + segment.relativeStartTimeUs
         playlist.interstitials.forEach { dateRange ->
             if (isAdMarker(dateRange)) {
-                val start = dateRange.startDateUnixUs
                 val end = endOf(dateRange)
-                if (end != null && segmentStart in start..<end) return "segment at ${clock(segmentStart / 1000)} is inside ${describe(dateRange)}"
+                if (end != null && segmentStart in dateRange.startDateUnixUs..<end) return AdHistory.rangeReason(segmentStart / 1000, dateRange.id)
             }
         }
         return null
@@ -379,40 +512,37 @@ object AdLog {
     private fun attr(d: HlsMediaPlaylist.Interstitial, name: String): String? = d.clientDefinedAttributes.firstOrNull { it.name == name }?.let { value(it) }
 
     private fun value(a: HlsMediaPlaylist.ClientDefinedAttribute): String = try { a.textValue } catch (_: Exception) {
-        try { a.doubleValue.toString() } catch (_: Exception) { "?" }
+        try { AdHistory.number(a.doubleValue) } catch (_: Exception) { "?" }
     }
 
-    private fun describe(d: HlsMediaPlaylist.Interstitial): String {
-        val length = endOf(d)?.let { "${(it - d.startDateUnixUs) / 1_000_000.0}s" } ?: "?"
-        val attrs = d.clientDefinedAttributes.joinToString(" ") { "${it.name}=${short(value(it))}" }
-        return "DATERANGE ID=${short(d.id)} START=${clock(d.startDateUnixUs / 1000)} LENGTH=$length $attrs".trim()
-    }
+    /** The marker as Chatterino5 writes it: "ID=… CLASS=… START=… LENGTH=…s X-…". */
+    private fun describe(d: HlsMediaPlaylist.Interstitial): String = AdHistory.markerText(
+        d.id, attr(d, "CLASS"), d.startDateUnixUs.takeIf { it != MediaC.TIME_UNSET }?.let { it / 1000 },
+        endOf(d)?.let { it / 1000 }, d.clientDefinedAttributes.map { it.name to value(it) },
+    )
 
-    private fun clock(ms: Long) = SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date(ms))
-
-    private fun checkMain(svc: ExoPlayerService, player: ExoPlayer, initial: Boolean = false) {
+    private fun checkMain(svc: ExoPlayerService, player: ExoPlayer) {
         val manifest = player.currentManifest as? HlsManifest ?: return
         val url = player.currentMediaItem?.localConfiguration?.uri?.toString()
-        // A new stream request (or the first look at this one).
-        if (url != lastUri) {
+        // A new stream request (Xtra loaded a playlist).
+        if (requestPending || url != lastUri) {
+            requestPending = false
             lastUri = url
-            stats.requests++
-            val why = pendingReason ?: if (initial) "already playing when recording started" else "unknown (Twitch or the player reloaded it)"
+            if (recording) stats.requests++
+            val why = pendingReason ?: "unknown (Twitch or the player reloaded it)"
             pendingReason = null
-            event("Stream request ($why): ${svc.channelLogin ?: "?"} · quality ${svc.quality?.name ?: "?"}")
-            event("Playback started via ${if (svc.secondaryPlayer != null) backupLabel ?: "backup" else "direct"} (playlist from ${host(url)})")
-            event("Token: ${tokenFlags(url) ?: "not in the playlist address (proxied or audio only)"}")
-            twitchInfo(manifest.multivariantPlaylist.tags)?.let { event("Twitch info: $it") }
+            mainSource = AdHistory.source(url, mainSource)
+            requestLines(svc, manifest, url, why).forEach { ad(it) }
             markersSeen.clear()
         }
         val playlist = manifest.mediaPlaylist
-        val window = player.currentTimeline.takeIf { !it.isEmpty }?.getWindow(player.currentMediaItemIndex, Timeline.Window())
-        val playbackWallMs = window?.windowStartTimeMs?.takeIf { it != MediaC.TIME_UNSET }?.let { it + player.currentPosition }
-        // Every ad marker as it first appears, and how long before playback reaches it.
+        val newestSegmentMs = playlist.segments.lastOrNull()?.takeIf { playlist.hasProgramDateTime }
+            ?.let { (playlist.startTimeUs + it.relativeStartTimeUs) / 1000 }
+        // Every ad marker as it first appears, and how far from the newest segment it starts.
         playlist.interstitials.filter { isAdMarker(it) }.forEach { d ->
             if (markersSeen.add(d.id)) {
-                val lead = playbackWallMs?.let { (d.startDateUnixUs / 1000 - it) / 1000.0 }
-                event("Ad marker appeared${lead?.let { " (starts ${"%.1f".format(Locale.US, it)} s ${if (it >= 0) "after" else "before"} what's playing)" } ?: ""}: ${describe(d)}")
+                val lead = AdHistory.markerLead(newestSegmentMs, d.startDateUnixUs.takeIf { it != MediaC.TIME_UNSET }?.let { it / 1000 })
+                ad("Ad marker appeared${lead?.let { " $it" } ?: ""}: ${describe(d)}")
             }
         }
         // Stream breaks and prefetch segments (early signs of a stitched ad).
@@ -428,14 +558,20 @@ object AdLog {
         if (reasonText != null && !inBreak) {
             inBreak = true
             breakStarted = SystemClock.elapsedRealtime()
-            stats.breaks++
-            event("Ad break started on ${backupLabel ?: "direct"} (playlist from ${host(url)}): $reasonText")
-            val prefs = svc.prefs()
-            if (!prefs.getBoolean(C.PLAYER_USE_STREAM_PROXY, false) && !prefs.getBoolean(C.PLAYER_USE_VIDEO_SWAP, false)) {
-                event(if (prefs.getBoolean(C.PLAYER_HIDE_ADS, false)) "Ad: hiding the stream until it's over" else "Ad: playing it (hiding ads is off)")
-            }
+            noBackupLogged = false
+            if (recording) stats.breaks++
+            AdHistory.breakStarted()
+            ad("Ad break started: via ${mainSource ?: "?"} · playlist from ${host(playlist.baseUri)} · $reasonText")
+            // Same choice as the service: a backup, else hiding (if on), else the ad plays.
+            val backupNext = (flag(svc, "useVideoSwap") && !flag(svc, "stopVideoSwap")) || (svc.useStreamProxy && !flag(svc, "stopProxy"))
+            if (!backupNext && !svc.prefs().getBoolean(C.PLAYER_HIDE_ADS, false)) ad("Playing the ad (hiding ads is off)")
         } else if (reasonText == null && inBreak) {
             endBreak()
+        }
+        // Every backup had ads too (Xtra then shows the ad for the rest of the stream).
+        if (inBreak && !noBackupLogged && (flag(svc, "stopVideoSwap") || flag(svc, "stopProxy"))) {
+            noBackupLogged = true
+            ad("No ad-free backup")
         }
     }
 
@@ -443,20 +579,29 @@ object AdLog {
         if (!inBreak) return
         tick()
         inBreak = false
-        event("Ad break over (${(SystemClock.elapsedRealtime() - breakStarted) / 1000} s)")
+        ad("Ad break over (${(SystemClock.elapsedRealtime() - breakStarted + 500) / 1000} s)")
     }
 
-    /** Adds the time since the last tick to the ad totals. */
+    /** Adds the time since the last tick to the ad totals (both logs). */
     private fun tick() {
         val now = SystemClock.elapsedRealtime()
         if (inBreak && lastTick > 0) {
             val ms = now - lastTick
-            stats.adMs += ms
-            when {
-                service?.get()?.secondaryPlayer != null -> stats.backupMs += ms
-                hidden -> stats.hiddenMs += ms
-                else -> stats.shownMs += ms
+            val svc = service?.get()
+            val display = when {
+                svc != null && backupActive(svc) -> AdHistory.Display.BACKUP
+                hidden -> AdHistory.Display.HIDDEN
+                else -> AdHistory.Display.SHOWN
             }
+            if (recording) {
+                stats.adMs += ms
+                when (display) {
+                    AdHistory.Display.BACKUP -> stats.backupMs += ms
+                    AdHistory.Display.HIDDEN -> stats.hiddenMs += ms
+                    AdHistory.Display.SHOWN -> stats.shownMs += ms
+                }
+            }
+            AdHistory.addAdTime(ms, display)
         }
         lastTick = now
     }

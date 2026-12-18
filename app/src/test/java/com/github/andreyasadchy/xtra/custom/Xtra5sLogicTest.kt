@@ -335,6 +335,92 @@ class Xtra5sLogicTest {
         assertEquals("a".repeat(80) + "…(100)", AdLog.short("a".repeat(100)))
     }
 
+    // ---- Ad log (the same lines as Chatterino5's: these match its test output) ----
+
+    private fun local(text: String): Long =
+        java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.US).parse(text)!!.time
+
+    @Test
+    fun adHistoryLinesAndPruning() {
+        val now = local("2026-12-18 14:03:22.123")
+        assertEquals("2026-12-18 14:03:22.123  X5s  Ad break over (31 s) / x", AdHistory.line(now, "Ad break over (31 s)\nx"))
+        val day = 24L * 60 * 60 * 1000
+        val file = AdHistory.line(now - 9 * day, "=== Opened a") + "\n" +
+            AdHistory.line(now - 9 * day, "old") + "\n" +
+            "continuation of old\n" +
+            AdHistory.line(now - 6 * day, "=== Opened b") + "\n" +
+            "continuation of new\n" +
+            AdHistory.line(now, "newest") + "\n"
+        assertEquals(
+            "2026-12-12 14:03:22.123  X5s  === Opened b\ncontinuation of new\n2026-12-18 14:03:22.123  X5s  newest\n",
+            AdHistory.prune(file, now - 7 * day),
+        )
+        assertEquals("", AdHistory.prune("", now))
+        assertEquals("no newline at end\n", AdHistory.prune("no newline at end", now))
+        // A Chatterino5 line prunes the same way.
+        assertEquals("", AdHistory.prune("2026-12-01 10:00:00.000  C5   old\n", now - 7 * day))
+    }
+
+    @Test
+    fun adHistoryTotals() {
+        assertEquals("0:42", AdHistory.duration(42))
+        assertEquals("2:05", AdHistory.duration(125))
+        assertEquals("2:01:01", AdHistory.duration(3600 * 2 + 61))
+        assertEquals("no ad breaks", AdHistory.totals(0, 0, 0, 0, 0))
+        assertEquals("1 ad break · ads 30 s (on a backup 0 s · hidden 30 s · shown 0 s)", AdHistory.totals(1, 30400, 0, 30400, 0))
+        assertEquals("3 ad breaks · ads 75 s (on a backup 40 s · hidden 35 s · shown 0 s)", AdHistory.totals(3, 75000, 40200, 34800, 0))
+    }
+
+    @Test
+    fun adHistoryMarkers() {
+        val start = local("2026-12-18 14:00:10.000")
+        assertEquals(
+            "ID=stitched-ad-1734-30 CLASS=twitch-stitched-ad START=14:00:10.000 LENGTH=30.000s X-TV-TWITCH-AD-LINE-ITEM-ID=12345 " +
+                "X-TV-TWITCH-AD-POD-LENGTH=1 X-TV-TWITCH-AD-ROLL-TYPE=MIDROLL",
+            AdHistory.markerText(
+                "stitched-ad-1734-30", "twitch-stitched-ad", start, start + 30000,
+                listOf("X-TV-TWITCH-AD-ROLL-TYPE" to "MIDROLL", "X-TV-TWITCH-AD-POD-LENGTH" to "1", "X-TV-TWITCH-AD-LINE-ITEM-ID" to "12345", "CLASS" to "twitch-stitched-ad"),
+            ),
+        )
+        val long = "a".repeat(90)
+        assertEquals("ID=x START=14:00:10.000 LENGTH=30.500s X-A=${"a".repeat(80)}…(90) X-B=2",
+            AdHistory.markerText("x", null, start, start + 30500, listOf("X-B" to "2", "X-A" to long)))
+        assertEquals("ID=x START=? LENGTH=? X-A=${"a".repeat(80)}…(90) X-B=2",
+            AdHistory.markerText("x", "", null, null, listOf("X-B" to "2", "X-A" to long)))
+        assertEquals("ID=y START=14:00:10.000 LENGTH=30.050s", AdHistory.markerText("y", null, start, start + 30050, emptyList()))
+        assertEquals("(starts 8.0 s after the newest segment)", AdHistory.markerLead(start - 8000, start))
+        assertEquals("(starts 0.3 s after the newest segment)", AdHistory.markerLead(start, start + 250))
+        assertEquals("(starts 1.9 s before the newest segment)", AdHistory.markerLead(start, start - 1949))
+        assertEquals("(starts 2.0 s before the newest segment)", AdHistory.markerLead(start, start - 1950))
+        assertNull(AdHistory.markerLead(null, start))
+        assertEquals("segment at 14:00:12.000 is inside ID=stitched-ad-1734-30", AdHistory.rangeReason(start + 2000, "stitched-ad-1734-30"))
+        assertEquals("segment title \"Amazon|123\"", AdHistory.titleReason("Amazon|123"))
+        assertEquals("30", AdHistory.number(30.0))
+        assertEquals("2.5", AdHistory.number(2.5))
+    }
+
+    @Test
+    fun adHistorySourcesAndSettings() {
+        assertEquals("direct", AdHistory.source("https://usher.ttvnw.net/api/channel/hls/x.m3u8?token=t", null))
+        assertEquals("eu.luminous.dev", AdHistory.source("https://eu.luminous.dev/live/x?allow_source=true", null))
+        assertEquals("eu.luminous.dev", AdHistory.source("https://euc13.playlist.ttvnw.net/v1/playlist/abc.m3u8", "eu.luminous.dev"))
+        assertEquals("euc13.playlist.ttvnw.net", AdHistory.source("https://euc13.playlist.ttvnw.net/v1/playlist/abc.m3u8", null))
+        assertEquals("direct", AdHistory.source(null, "direct"))
+        assertEquals("?", AdHistory.source(null, null))
+        assertEquals(
+            "Ad settings: player=web/site · hide ads=on · video swap=on (1 backup) · sources: eu.luminous.dev, as.luminous.dev, direct",
+            AdHistory.settingsLine("web/site", true, true, 1, true, listOf("eu.luminous.dev", "as.luminous.dev", "direct")),
+        )
+        assertEquals(
+            "Ad settings: player=web/site · hide ads=off · video swap=on (not used with a proxy) · sources: eu.luminous.dev, direct",
+            AdHistory.settingsLine("web/site", false, true, null, false, listOf("eu.luminous.dev", "direct")),
+        )
+        assertEquals(
+            "Ad settings: player=web/site · hide ads=off · video swap=off · sources: direct",
+            AdHistory.settingsLine("web/site", false, false, null, false, listOf("direct")),
+        )
+    }
+
     // ---- Update check ----
 
     @Test
