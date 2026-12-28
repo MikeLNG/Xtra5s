@@ -1,6 +1,20 @@
 Xtra5s changelog (newest first)
 
 ========================================
+Xtra5s 1.76.1 (2026-12-28)
+Based on official Xtra d2905e5
+
+Official Xtra changes
+- reverse portrait setting
+- fix hide player during ads
+- Add European Portuguese (pt-PT) translation (#1129)
+
+Behind the scenes
+- Official changes clashed with Xtra5s changes in these files; official Xtra's code
+  was taken and the Xtra5s changes were put back on top automatically:
+  app/src/main/AndroidManifest.xml
+  app/src/main/res/xml/ui_preferences.xml
+========================================
 Xtra5s 1.76.0 (2026-12-18)
 Based on official Xtra aceb1efb
 
