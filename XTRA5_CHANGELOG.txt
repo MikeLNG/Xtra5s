@@ -1,6 +1,12 @@
 Xtra5s changelog (newest first)
 
 ========================================
+Xtra5s 1.76.2 (2026-12-30)
+Based on official Xtra b9d0369
+
+Official Xtra changes
+- update HTTP proxy playlist handling
+========================================
 Xtra5s 1.76.1 (2026-12-28)
 Based on official Xtra d2905e5
 
